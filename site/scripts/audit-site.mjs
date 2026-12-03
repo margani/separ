@@ -212,26 +212,144 @@ for (const viewport of [{ width: 900, height: 500 }, { width: 390, height: 844 }
   await context.close()
 }
 
-// A restored list position must not leave the current page out of view.
-{
+// A restored list position must not leave the current page out of view, in either language.
+for (const from of ["/privacy", "/privacy.fa"]) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 420 } })
   const page = await context.newPage()
   watch(context, () => "explorer")
   try {
-    await page.goto(base + "/privacy", { waitUntil: "load" })
+    await page.goto(base + from, { waitUntil: "load" })
     await page.waitForTimeout(700)
     await page.evaluate(() => sessionStorage.setItem("explorerScrollTop", "0"))
     await page.reload({ waitUntil: "load" })
     await page.waitForTimeout(700)
     const r = await page.evaluate(() => {
       const list = document.querySelector(".explorer-ul")
-      const a = list.querySelector(".active").getBoundingClientRect()
+      const a = list.querySelector(".active")?.getBoundingClientRect()
+      if (!a) return { seen: false, y: scrollY, marked: false }
       const l = list.getBoundingClientRect()
       return { seen: a.top >= l.top - 1 && a.bottom <= l.bottom + 1, y: scrollY }
     })
-    if (!r.seen || r.y) fails.push(`explorer: current page not shown ${JSON.stringify(r)}`)
+    if (!r.seen || r.y) fails.push(`explorer on ${from}: current page not shown ${JSON.stringify(r)}`)
   } catch (e) {
     fails.push(`explorer: ${e.message.split("\n")[0]}`)
+  }
+  checked++
+  await context.close()
+}
+
+// The phone drawer in a short window shows the current page when it is opened.
+{
+  const context = await browser.newContext({ viewport: { width: 390, height: 300 } })
+  const page = await context.newPage()
+  watch(context, () => "drawer")
+  try {
+    await page.goto(base + "/privacy", { waitUntil: "load" })
+    await page.evaluate(() => sessionStorage.setItem("explorerScrollTop", "0"))
+    await page.reload({ waitUntil: "load" })
+    await page.waitForTimeout(700)
+    await page.locator(".explorer-toggle:visible").first().click()
+    await page.waitForTimeout(900)
+    const seen = await page.evaluate(() => {
+      const list = document.querySelector(".explorer-ul")
+      const a = list.querySelector(".active").getBoundingClientRect()
+      const l = list.getBoundingClientRect()
+      return a.top >= l.top - 1 && a.bottom <= Math.min(l.bottom, innerHeight) + 1
+    })
+    if (!seen) fails.push("drawer: current page not shown")
+  } catch (e) {
+    fails.push(`drawer: ${e.message.split("\n")[0]}`)
+  }
+  checked++
+  await context.close()
+}
+
+// Reader mode has nothing stuck at the top: a section link lands at the top, also after an in-site
+// move, and leaving the mode after a resize measures the row again.
+{
+  const context = await browser.newContext({ viewport: { width: 1280, height: 600 } })
+  const page = await context.newPage()
+  watch(context, () => "reader anchor")
+  try {
+    // "window": a headless browser cannot be resized while in real fullscreen.
+    await context.addInitScript(() => localStorage.setItem("separ.reader.v1", JSON.stringify({ screen: "window" })))
+    await page.goto(base + "/privacy", { waitUntil: "load" })
+    await page.waitForTimeout(700)
+    const id = await page.locator("article h2[id]").nth(1).getAttribute("id")
+    const jump = async () => {
+      await page.evaluate((id) => { history.replaceState(null, "", location.pathname); scrollTo(0, 0); location.hash = id }, id)
+      await page.waitForTimeout(1500)
+      return page.evaluate((id) => document.getElementById(id).getBoundingClientRect().top, id)
+    }
+    await page.locator(".ps-reader-btn").click()
+    await page.waitForTimeout(500)
+    const inside = await jump()
+    if (inside > 40) fails.push(`reader anchor: heading at ${inside}px with nothing above it`)
+    await page.evaluate((id) => window.spaNavigate(new URL("/privacy#" + encodeURIComponent(id), location.href)), id)
+    await page.waitForTimeout(1500)
+    const moved = await page.evaluate((id) => document.getElementById(id).getBoundingClientRect().top, id)
+    if (moved > 40) fails.push(`reader anchor: in-site move left the heading at ${moved}px`)
+    await page.setViewportSize({ width: 1200, height: 600 })
+    await page.waitForTimeout(300)
+    await page.keyboard.press("Escape")
+    await page.waitForTimeout(500)
+    const after = await jump()
+    const cover = await page.evaluate(() => document.querySelector(".page-header").getBoundingClientRect().bottom)
+    if (after < cover - 1) fails.push(`reader anchor: after leaving, heading at ${after}px under the row (${cover}px)`)
+  } catch (e) {
+    fails.push(`reader anchor: ${e.message.split("\n")[0]}`)
+  }
+  checked++
+  await context.close()
+}
+
+// A reader who scrolls before the page has finished loading stays where they are.
+{
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } })
+  const page = await context.newPage()
+  watch(context, () => "early scroll")
+  try {
+    let release
+    const held = new Promise((r) => (release = r))
+    // An image in the page that does not arrive keeps "load" waiting.
+    await context.route("**/hold.png", async (route) => { await held; await route.fulfill({ body: "" }) })
+    await context.route("**/privacy", async (route) => {
+      const response = await route.fetch()
+      await route.fulfill({ response, body: (await response.text()).replace("</body>", '<img src="/hold.png" width="1" height="1" alt=""></body>') })
+    })
+    await page.goto(base + "/privacy.fa", { waitUntil: "domcontentloaded" })
+    const id = "what-stays-on-your-device"
+    await page.goto(`${base}/privacy#${id}`, { waitUntil: "domcontentloaded" })
+    await page.waitForTimeout(1500)
+    if ((await page.evaluate(() => document.readyState)) === "complete") throw new Error("could not hold the load event")
+    await page.mouse.move(640, 400)
+    await page.mouse.wheel(0, 40)
+    await page.waitForTimeout(700)
+    const before = await page.evaluate(() => scrollY)
+    release()
+    await page.waitForTimeout(1500)
+    const now = await page.evaluate(() => scrollY)
+    if (Math.abs(now - before) > 2) fails.push(`early scroll: pulled back from ${before} to ${now}`)
+  } catch (e) {
+    fails.push(`early scroll: ${e.message.split("\n")[0]}`)
+  }
+  checked++
+  await context.close()
+}
+
+// In a short window every table-of-contents entry can still be reached and clicked.
+{
+  const context = await browser.newContext({ viewport: { width: 1280, height: 450 } })
+  const page = await context.newPage()
+  watch(context, () => "short window")
+  try {
+    await page.goto(base + "/privacy", { waitUntil: "load" })
+    await page.waitForTimeout(500)
+    const links = page.locator(".toc a")
+    if (!(await links.count())) fails.push("short window: no table of contents")
+    for (const link of await links.all()) await link.click({ trial: true, timeout: 3000 })
+  } catch (e) {
+    fails.push(`short window: ${e.message.split("\n")[0]}`)
   }
   checked++
   await context.close()
@@ -269,7 +387,7 @@ for (const viewport of [{ width: 900, height: 500 }, { width: 390, height: 844 }
 await browser.close()
 
 console.log(`audit-site: ${pages.length} pages, ${checked} checks run, ${links.size} internal links`)
-if (checked !== pages.length * 2 + 7) fails.push("audit did not finish")
+if (checked !== pages.length * 2 + 12) fails.push("audit did not finish")
 if (fails.length) {
   console.error([...new Set(fails)].map((f) => "FAIL " + f).join("\n"))
   process.exit(1)

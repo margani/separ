@@ -123,8 +123,29 @@
       setText(a, d[want].title)
       setAttr(a, "href", "/" + want)
       setAttr(a, "lang", toFa ? "fa" : "en")
+      // The Explorer marks the current page by the English slug it built, so a Persian page had no
+      // entry marked or brought into view.
+      if (want === document.body.dataset.slug && !a.classList.contains("active")) {
+        a.classList.add("active")
+        reveal()
+      }
     })
   }
+  // Scrolls only the Explorer list, and only when the current page is outside what it shows.
+  function reveal() {
+    document.querySelectorAll(".explorer-ul").forEach(function (list) {
+      var item = list.querySelector(".active")
+      if (!item) return
+      var a = item.getBoundingClientRect()
+      var b = list.getBoundingClientRect()
+      var bottom = Math.min(b.bottom, window.innerHeight)
+      if (a.top < b.top || a.bottom > bottom) list.scrollTop += a.top - b.top
+    })
+  }
+  // The phone drawer has its final size only once it is open.
+  document.addEventListener("click", function (e) {
+    if (e.target.closest && e.target.closest(".explorer-toggle")) setTimeout(reveal, 400)
+  })
   function translateUi(d) {
     document.querySelectorAll(".explorer .folder-title").forEach(function (sp) {
       var a = sp.closest("a")
@@ -223,27 +244,29 @@
   }
   // The browser jumps to an anchor before the row is measured; a two-line title then hides the
   // heading, so jump again when it landed under the row.
+  // Set by the reader's first move on a page: from then on the page is never scrolled for them.
+  var touched = false
+  ;["wheel", "touchstart", "keydown", "pointerdown"].forEach(function (type) {
+    window.addEventListener(type, function () { touched = true }, { passive: true, capture: true })
+  })
   function reanchor(again) {
+    if (touched) return
     var t = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)))
     var cover = parseFloat(document.documentElement.style.getPropertyValue("--ps-cover")) || 0
     if (!t) return
     var top = t.getBoundingClientRect().top
     if (top > -cover && top < cover) t.scrollIntoView()
     // Still on its way: the jump is a smooth scroll aimed before the fonts set the row's height.
-    // Only until the reader touches the page: a heading near the end never arrives, and their own
-    // scroll must not be pulled back.
-    else if (!again && top >= cover + 16) {
-      var stop = new AbortController()
-      var opts = { once: true, signal: stop.signal }
-      window.addEventListener("scrollend", function () { stop.abort(); reanchor(true) }, opts)
-      ;["wheel", "touchstart", "keydown", "pointerdown"].forEach(function (type) {
-        window.addEventListener(type, function () { stop.abort() }, opts)
-      })
-    }
+    // Once only: a heading near the end of the page never arrives.
+    else if (!again && top >= cover + 16) window.addEventListener("scrollend", function () { reanchor(true) }, { once: true })
   }
   apply()
   stick()
+  // Reader mode takes the stuck rows away and brings them back, with a class on <html>.
+  new MutationObserver(stick).observe(document.documentElement, { attributeFilter: ["class"] })
   document.addEventListener("nav", function () {
+    // A new page: the click that led here was not a move on it.
+    touched = false
     apply()
     stick()
     reanchor()
