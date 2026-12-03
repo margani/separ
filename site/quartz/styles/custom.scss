@@ -295,6 +295,27 @@ article table {
   }
 }
 
+// An anchored heading stops below the stuck title row (on a phone, the toolbar), not under it
+// (--ps-cover: static/lang.js).
+// In a short window the graph took the whole right column and squeezed the table of contents to a
+// sliver nobody could click: the column scrolls instead.
+@media all and (min-width: 801px) and (max-height: 700px) {
+  .sidebar.right {
+    overflow-y: auto;
+    > * {
+      flex-shrink: 0;
+    }
+  }
+}
+
+// Quartz's own 4rem padding on phones would add to the margin and leave a gap above the heading.
+html {
+  scroll-padding-top: 0;
+}
+article [id] {
+  scroll-margin-top: calc(var(--ps-cover, 4rem) + 0.5rem);
+}
+
 // ---- Reader mode (static/reader.js) ----
 // Colours replace the site's variables only while the mode is on; "site" keeps the current light/dark.
 html.ps-reader[data-ps-theme="warm"] {

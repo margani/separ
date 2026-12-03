@@ -123,8 +123,29 @@
       setText(a, d[want].title)
       setAttr(a, "href", "/" + want)
       setAttr(a, "lang", toFa ? "fa" : "en")
+      // The Explorer marks the current page by the English slug it built, so a Persian page had no
+      // entry marked or brought into view.
+      if (want === document.body.dataset.slug && !a.classList.contains("active")) {
+        a.classList.add("active")
+        reveal()
+      }
     })
   }
+  // Scrolls only the Explorer list, and only when the current page is outside what it shows.
+  function reveal() {
+    document.querySelectorAll(".explorer-ul").forEach(function (list) {
+      var item = list.querySelector(".active")
+      if (!item) return
+      var a = item.getBoundingClientRect()
+      var b = list.getBoundingClientRect()
+      var bottom = Math.min(b.bottom, window.innerHeight)
+      if (a.top < b.top || a.bottom > bottom) list.scrollTop += a.top - b.top
+    })
+  }
+  // The phone drawer has its final size only once it is open.
+  document.addEventListener("click", function (e) {
+    if (e.target.closest && e.target.closest(".explorer-toggle")) setTimeout(reveal, 400)
+  })
   function translateUi(d) {
     document.querySelectorAll(".explorer .folder-title").forEach(function (sp) {
       var a = sp.closest("a")
@@ -210,13 +231,55 @@
     if (!h || !t) return
     var off = t.getBoundingClientRect().top - h.getBoundingClientRect().top
     document.documentElement.style.setProperty("--ps-stick", -off + "px")
+    // How much of the window the stuck row covers, so anchored headings can stop below it.
+    var s = getComputedStyle(h)
+    // On a phone the title scrolls away and the top toolbar is what stays.
+    var bar = document.querySelector(".sidebar.left")
+    if (s.position !== "sticky" && bar) {
+      h = bar
+      s = getComputedStyle(bar)
+    }
+    var cover = s.position === "sticky" ? h.offsetHeight + parseFloat(s.top) : 0
+    document.documentElement.style.setProperty("--ps-cover", cover + "px")
+  }
+  // The browser jumps to an anchor before the row is measured; a two-line title then hides the
+  // heading, so jump again when it landed under the row.
+  // Set by the reader's first move on a page: from then on the page is never scrolled for them.
+  var touched = false
+  ;["wheel", "touchstart", "keydown", "pointerdown"].forEach(function (type) {
+    window.addEventListener(type, function () { touched = true }, { passive: true, capture: true })
+  })
+  // On reload or Back the browser restores the reader's own place; "prenav" is an in-site move.
+  var entry = performance.getEntriesByType("navigation")[0]
+  var restored = !!entry && entry.type !== "navigate"
+  document.addEventListener("prenav", function () {
+    restored = false
+  })
+  function reanchor(again) {
+    if (touched || restored) return
+    var t = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)))
+    var cover = parseFloat(document.documentElement.style.getPropertyValue("--ps-cover")) || 0
+    if (!t) return
+    var top = t.getBoundingClientRect().top
+    if (top > -cover && top < cover) t.scrollIntoView()
+    // Still on its way: the jump is a smooth scroll aimed before the fonts set the row's height.
+    // Once only: a heading near the end of the page never arrives.
+    else if (!again && top >= cover + 16) window.addEventListener("scrollend", function () { reanchor(true) }, { once: true })
   }
   apply()
   stick()
+  // Reader mode takes the stuck rows away and brings them back, with a class on <html>.
+  new MutationObserver(stick).observe(document.documentElement, { attributeFilter: ["class"] })
   document.addEventListener("nav", function () {
+    // A new page: the click that led here was not a move on it.
+    touched = false
     apply()
     stick()
+    reanchor()
   })
   window.addEventListener("resize", stick)
-  window.addEventListener("load", stick)
+  window.addEventListener("load", function () {
+    stick()
+    reanchor()
+  })
 })()

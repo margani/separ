@@ -13,7 +13,7 @@ test("the graph loads from this site and records nothing", () => {
 })
 
 const explorer =
-  'var a={sortFn:"s",filterFn:"f",mapFn:"m"};globalThis.made=[new Function("a","b","return ("+a.sortFn+")(a, b)"),new Function("node","return ("+a.filterFn+")(node)"),new Function("node","("+a.mapFn+")(node)")];localStorage.setItem("fileTree","[]");function reveal(t,i,l){if(i)t.scrollTop=parseInt(i,10);else l&&l.scrollIntoView({behavior:"smooth"})}globalThis.reveal=reveal'
+  'var a={sortFn:"s",filterFn:"f",mapFn:"m"};globalThis.made=[new Function("a","b","return ("+a.sortFn+")(a, b)"),new Function("node","return ("+a.filterFn+")(node)"),new Function("node","("+a.mapFn+")(node)")];localStorage.setItem("fileTree","[]");function reveal(t,i){if(i)t.scrollTop=parseInt(i,10);else{let l=t.querySelector(".active");l&&l.scrollIntoView({behavior:"smooth"})}}globalThis.reveal=reveal'
 const fns = { sortFn: "(a, b) => a - b", filterFn: "(n) => n > 1", mapFn: "(n) => n" }
 
 test("the Explorer records no opened folders and needs no eval", () => {
@@ -29,10 +29,22 @@ test("the Explorer records no opened folders and needs no eval", () => {
 
 test("showing the current page scrolls the Explorer list, not the window", () => {
   new Function("localStorage", rewrite(explorer, fns))({})
-  const list = { scrollTop: 10, getBoundingClientRect: () => ({ top: 100 }) }
-  const item = { getBoundingClientRect: () => ({ top: 160 }), scrollIntoView: () => assert.fail("moved the window") }
-  globalThis.reveal(list, null, item)
+  const item = { getBoundingClientRect: () => ({ top: 160, bottom: 180 }), scrollIntoView: () => assert.fail("moved the window") }
+  const list = { scrollTop: 10, getBoundingClientRect: () => ({ top: 100, bottom: 150 }), querySelector: () => item }
+  globalThis.reveal(list, null)
   assert.equal(list.scrollTop, 70)
+})
+
+test("a restored list position still shows the current page", () => {
+  new Function("localStorage", rewrite(explorer, fns))({})
+  const box = (top, bottom) => ({ getBoundingClientRect: () => ({ top, bottom }) })
+  let item = box(400, 420)
+  const list = { scrollTop: 0, querySelector: () => item, ...box(100, 300) }
+  globalThis.reveal(list, "40")
+  assert.equal(list.scrollTop, 340)
+  item = box(150, 170)
+  globalThis.reveal(list, "40")
+  assert.equal(list.scrollTop, 40)
 })
 
 test("a plugin update that moves the CDN address fails the build", () => {

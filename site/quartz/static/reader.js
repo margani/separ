@@ -129,7 +129,7 @@
   // Leaving full screen with the browser's own Esc also leaves reader mode.
   document.addEventListener("fullscreenchange", function () { if (ownsFullscreen && !document.fullscreenElement && isOn()) off() })
   // Quartz navigation replaces the body, so the panel is put back; the mode carries over to the next topic.
-  document.addEventListener("nav", function () { if (isOn()) { panel(); apply(); scrollTo(0, 0) } })
+  document.addEventListener("nav", function () { if (isOn()) { panel(); apply(); if (!location.hash) scrollTo(0, 0) } })
 
   var ICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5.5C5.5 4.5 9 4.5 12 6.5c3-2 6.5-2 9-1V19c-2.5-1-6-1-9 1-3-2-6.5-2-9-1z"/><path d="M12 6.5V20"/></svg>'
   // The button sits next to the dark-mode button; the row is rebuilt on navigation.
