@@ -167,7 +167,10 @@ const ALLOWED = ["theme", "separ.lang", "separ.reader.v1", "explorerScrollTop", 
   try {
     for (const [from, fa] of [["/", false], ["/index.fa", true]]) {
       await page.goto(base + from, { waitUntil: "load" })
+      // Over a real network a click straight after load lands before Quartz has wired the button.
       await page.locator(".search-button").click()
+      await page.locator(".search-container.active").waitFor({ timeout: 2000 }).catch(() => page.locator(".search-button").click())
+      await page.locator(".search-container.active").waitFor()
       await page.keyboard.type("cloudflare")
       await page.locator("a.result-card:not(.no-match)").first().waitFor()
       const ids = await page.locator("a.result-card:not(.no-match)").evaluateAll((l) => l.map((a) => a.id))
