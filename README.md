@@ -1,10 +1,10 @@
-# hefazat
+# Separ
 
 A free, open-source, bilingual (English and Persian) site that teaches digital
 security and privacy to ordinary people: accounts, devices, messages, identity,
 scams, surveillance and censorship, and safe choices online.
 
-"hefazat" (حفاظت, "protection") is a working name. Status: early draft, not
+Separ (سپر) means "shield". Status: early draft, not
 yet reviewed. The plan is in the issues.
 
 ## Principles
