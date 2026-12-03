@@ -337,6 +337,30 @@ for (const from of ["/privacy", "/privacy.fa"]) {
   await context.close()
 }
 
+// Reloading keeps the place the browser restores, even just past a linked heading.
+{
+  const context = await browser.newContext({ viewport: { width: 1280, height: 500 } })
+  const page = await context.newPage()
+  watch(context, () => "reload")
+  try {
+    await page.goto(base + "/privacy#what-stays-on-your-device", { waitUntil: "load" })
+    await page.waitForTimeout(1500)
+    await page.mouse.move(640, 300)
+    await page.mouse.wheel(0, 50)
+    await page.waitForTimeout(700)
+    const before = await page.evaluate(() => scrollY)
+    await page.reload({ waitUntil: "load" })
+    await page.waitForTimeout(1500)
+    const now = await page.evaluate(() => scrollY)
+    // The browser's own restore lands a few pixels off; the fault was a jump back to the heading (28px up).
+    if (Math.abs(now - before) > 8) fails.push(`reload: moved from ${before} to ${now}`)
+  } catch (e) {
+    fails.push(`reload: ${e.message.split("\n")[0]}`)
+  }
+  checked++
+  await context.close()
+}
+
 // In a short window every table-of-contents entry can still be reached and clicked.
 {
   const context = await browser.newContext({ viewport: { width: 1280, height: 450 } })
@@ -387,7 +411,7 @@ for (const from of ["/privacy", "/privacy.fa"]) {
 await browser.close()
 
 console.log(`audit-site: ${pages.length} pages, ${checked} checks run, ${links.size} internal links`)
-if (checked !== pages.length * 2 + 12) fails.push("audit did not finish")
+if (checked !== pages.length * 2 + 13) fails.push("audit did not finish")
 if (fails.length) {
   console.error([...new Set(fails)].map((f) => "FAIL " + f).join("\n"))
   process.exit(1)

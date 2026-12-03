@@ -249,8 +249,14 @@
   ;["wheel", "touchstart", "keydown", "pointerdown"].forEach(function (type) {
     window.addEventListener(type, function () { touched = true }, { passive: true, capture: true })
   })
+  // On reload or Back the browser restores the reader's own place; "prenav" is an in-site move.
+  var entry = performance.getEntriesByType("navigation")[0]
+  var restored = !!entry && entry.type !== "navigate"
+  document.addEventListener("prenav", function () {
+    restored = false
+  })
   function reanchor(again) {
-    if (touched) return
+    if (touched || restored) return
     var t = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)))
     var cover = parseFloat(document.documentElement.style.getPropertyValue("--ps-cover")) || 0
     if (!t) return
