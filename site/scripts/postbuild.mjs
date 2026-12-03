@@ -1,9 +1,10 @@
-// Runs after `quartz build`: writes version.json, sw.js (the opt-in offline copy) and _headers.
+// Runs after `quartz build`: makes the plugin scripts self-contained (vendor.mjs), then writes version.json, sw.js (the opt-in offline copy) and _headers.
 import { createHash } from "node:crypto"
 import { execFileSync } from "node:child_process"
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
 import { join, relative, sep, dirname } from "node:path"
 import { fileURLToPath } from "node:url"
+import { vendor } from "./vendor.mjs"
 
 const publicDir = join(dirname(fileURLToPath(import.meta.url)), "..", "public")
 const walk = (dir) =>
@@ -14,6 +15,8 @@ const walk = (dir) =>
       return statSync(p).isDirectory() ? walk(p) : [p]
     })
 const sha = (data) => createHash("sha256").update(data).digest("hex")
+
+vendor(publicDir)
 
 const SKIP = new Set(["sw.js", "version.json", "_headers", "sitemap.xml"])
 const files = walk(publicDir)

@@ -56,7 +56,9 @@ if (!files.length) {
 
 const topicSlugs = topics.sections.flatMap((s) => s.topics.map((t) => `${s.id}/${t}`))
 const pathSlugs = topics.paths.map((p) => `paths/${p.id}`)
-const known = new Set([...topicSlugs, ...pathSlugs, "index", "privacy"])
+// Every section has an index page, which is what gives its Explorer folder a title.
+const indexSlugs = [...topics.sections.map((s) => s.id), "paths"].map((id) => `${id}/index`)
+const known = new Set([...topicSlugs, ...pathSlugs, ...indexSlugs, "index", "privacy", "about/index", "about/updates"])
 const names = new Set()
 for (const f of files) {
   const name = f.split("/").pop()

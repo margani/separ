@@ -1,39 +1,118 @@
-import { joinSegments, pathToRoot } from "../util/path"
+import { i18n } from "../i18n"
+import { FullSlug, getFileExtension, joinSegments, pathToRoot } from "../util/path"
 import { CSSResourceToStyleElement, JSResourceToScriptElement } from "../util/resources"
 import { QuartzComponent, QuartzComponentConstructor, QuartzComponentProps } from "./types"
 import { unescapeHTML } from "../util/escape"
-import { isFa, ui } from "./separ/lang"
 
-// Written for Separ rather than kept from Quartz: the stock head preconnects to Google Fonts and
-// cdnjs and builds social tags from a domain this project does not have yet.
 export default (() => {
-  const Head: QuartzComponent = ({ fileData, externalResources }: QuartzComponentProps) => {
-    const site = ui(isFa(fileData.slug)).site
-    const page = String(fileData.frontmatter?.title ?? site)
-    const description = String(
-      fileData.frontmatter?.description ?? unescapeHTML(fileData.description?.trim() ?? ""),
-    )
-    const base = fileData.slug === "404" ? "/" : pathToRoot(fileData.slug!)
+  const Head: QuartzComponent = ({
+    cfg,
+    fileData,
+    externalResources,
+    ctx,
+  }: QuartzComponentProps) => {
+    const titleSuffix = cfg.pageTitleSuffix ?? ""
+    const title =
+      (fileData.frontmatter?.title ?? i18n(cfg.locale).propertyDefaults.title) + titleSuffix
+    const description =
+      fileData.frontmatter?.socialDescription ??
+      fileData.frontmatter?.description ??
+      unescapeHTML(fileData.description?.trim() ?? i18n(cfg.locale).propertyDefaults.description)
+
     const { css, js, additionalHead } = externalResources
+
+    const url = new URL(`https://${cfg.baseUrl ?? "example.com"}`)
+    const path = url.pathname as FullSlug
+    const baseDir = fileData.slug === "404" ? path : pathToRoot(fileData.slug!)
+    const iconPath = joinSegments(baseDir, "static/icon.png")
+
+    // Url of current page
+    const socialUrl =
+      fileData.slug === "404" ? url.toString() : joinSegments(url.toString(), fileData.slug!)
+
+    const usesCustomOgImage = ctx.cfg.plugins.emitters.some((e) => e.name === "CustomOgImages")
+    const ogImageDefaultPath = `https://${cfg.baseUrl}/static/og-image.png`
+
+    const coreStylesheet = css[0]?.content
+    const coreScript = js.find(
+      (r) => r.loadTime === "beforeDOMReady" && r.contentType === "external",
+    )
+
     return (
       <head>
+        <title>{title}</title>
+        {/* If the reader saved a language that differs from this page, hide the page until lang.js has
+            moved to the twin, so the wrong language never flashes. A timer lifts it if the script fails. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{var l=localStorage.getItem("separ.lang");var f=/\\.fa\\/?$/.test(location.pathname)||/^\\/index\\.fa/.test(location.pathname);if((l==="fa"&&!f)||(l==="en"&&f)){document.documentElement.classList.add("lang-pending");setTimeout(function(){document.documentElement.classList.remove("lang-pending")},2500)}}catch(e){}`,
+          }}
+        />
+        <style dangerouslySetInnerHTML={{ __html: "html.lang-pending body{visibility:hidden}" }} />
         <meta charSet="utf-8" />
-        <title>{page === site ? site : `${page} · ${site}`}</title>
+        {coreStylesheet && <link rel="preload" href={coreStylesheet} as="style" />}
+        {coreScript && coreScript.contentType === "external" && (
+          <link rel="preload" href={coreScript.src} as="script" />
+        )}
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+        <meta name="og:site_name" content={cfg.pageTitle}></meta>
+        <meta property="og:title" content={title} />
+        <meta property="og:type" content="website" />
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:title" content={title} />
+        <meta name="twitter:description" content={description} />
+        <meta property="og:description" content={description} />
+        <meta property="og:image:alt" content={description} />
+
+        {!usesCustomOgImage && (
+          <>
+            <meta property="og:image" content={ogImageDefaultPath} />
+            <meta property="og:image:url" content={ogImageDefaultPath} />
+            <meta name="twitter:image" content={ogImageDefaultPath} />
+            <meta
+              property="og:image:type"
+              content={`image/${getFileExtension(ogImageDefaultPath) ?? "png"}`}
+            />
+          </>
+        )}
+
+        {cfg.baseUrl && (
+          <>
+            <meta property="twitter:domain" content={cfg.baseUrl}></meta>
+            <meta property="og:url" content={socialUrl}></meta>
+            <meta property="twitter:url" content={socialUrl}></meta>
+          </>
+        )}
+
+        <link rel="icon" href={iconPath} />
+        {/* Installable app. */}
+        <link rel="manifest" href="/static/manifest.webmanifest" />
+        <link rel="apple-touch-icon" href="/static/apple-touch-icon.png" />
+        <meta name="theme-color" content="#fbfbf9" media="(prefers-color-scheme: light)" />
+        <meta name="theme-color" content="#161618" media="(prefers-color-scheme: dark)" />
+        <meta name="mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-title" content="Separ" />
         <meta name="description" content={description} />
+        <meta name="generator" content="Quartz" />
         <meta name="referrer" content="no-referrer" />
         {process.env.SEPAR_RELEASE !== "1" && <meta name="robots" content="noindex" />}
-        <link rel="icon" href={joinSegments(base, "static/icon.svg")} type="image/svg+xml" />
-        <script src="/static/theme.js" />
+
         {css.map((resource) => CSSResourceToStyleElement(resource, true))}
         {js
           .filter((resource) => resource.loadTime === "beforeDOMReady")
           .map((res) => JSResourceToScriptElement(res, true))}
-        {additionalHead.map((resource) =>
-          typeof resource === "function" ? resource(fileData) : resource,
-        )}
+        {additionalHead.map((resource) => {
+          if (typeof resource === "function") {
+            return resource(fileData)
+          } else {
+            return resource
+          }
+        })}
       </head>
     )
   }
+
   return Head
 }) satisfies QuartzComponentConstructor

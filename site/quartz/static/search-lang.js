@@ -1,8 +1,8 @@
 // The search index holds both languages. Hide results in the other language, and give the search
 // box Persian words on a Persian page.
 ;(function () {
-  var fa = document.documentElement.lang === "fa"
   function sync() {
+    var fa = document.documentElement.lang === "fa"
     document.querySelectorAll(".search a.result-card").forEach(function (a) {
       var isFa = /\.fa$/.test(a.id || a.getAttribute("href") || "")
       a.hidden = isFa !== fa

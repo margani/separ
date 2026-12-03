@@ -1,11 +1,13 @@
 # Separ
 
+https://shield.whosane.dev (the repository is called `shield`)
+
 A free, open-source, bilingual (English and Persian) site that teaches digital
 security and privacy to ordinary people: accounts, devices, messages, identity,
 scams, surveillance and censorship, and safe choices online.
 
 Separ (سپر) means "shield". Status: early draft, not
-yet reviewed. The plan is in the issues.
+yet reviewed, and the topic pages are not written yet. The plan is in the issues.
 
 ## Principles
 
@@ -13,7 +15,8 @@ yet reviewed. The plan is in the issues.
 - Every piece of advice says what it does **not** protect against.
 - No tool is recommended without a source and a stated limit.
 - The site collects nothing: no analytics, no cookies, no accounts, no
-  third-party fonts or scripts.
+  third-party fonts or scripts. What the browser stores for you is listed on
+  the privacy page, and the browser audit fails on anything else.
 
 ## License
 

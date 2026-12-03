@@ -1,3 +1,4 @@
+import { learningPathsScript } from "./learningPaths"
 import { render } from "preact-render-to-string"
 import { QuartzComponent, QuartzComponentProps } from "./types"
 import BodyConstructor from "./Body"
@@ -365,8 +366,7 @@ export function renderPage(
   const Body = BodyConstructor()
   const frame = resolveFrame(frameName)
 
-  // Separ: language and direction come from the address (name.fa), so they are right in the HTML
-  // itself, with no script and nothing stored.
+  // Language and direction come from the address (name.fa), so they are right in the HTML itself.
   const fa = /\.fa$/.test(slug)
   const lang = fa ? "fa" : "en"
   const direction = fa ? "rtl" : "ltr"
@@ -376,6 +376,16 @@ export function renderPage(
     componentData.ctx.argv.serve || !cfg.baseUrl
       ? ""
       : new URL(`https://${cfg.baseUrl}`).pathname.replace(/\/$/, "")
+  // A Persian page forces rtl on every block (a paragraph that opens with an English word was laid out
+  // left-to-right). Elsewhere notes mix Persian and English, so each block takes its direction from its first
+  // strong letter. CSS `unicode-bidi: plaintext` fixed the text but left list markers
+  // on the left of right-aligned Persian items; only the `dir` attribute moves the
+  // marker and the list padding. Body.afterDOMLoaded was never emitted because Body is
+  // rendered here directly, not through the layout, so the script is inlined instead.
+  // The hover preview is built after load from the linked page's HTML, so it gets none of the
+  // dir attributes set on the article (the header row is mirrored the same way: title on the right); a Persian paragraph there rendered left-to-right with its
+  // words and punctuation reversed. Its blocks are set when they appear, from the hovered link.
+  const autoDirScript = `(function(){var B=":is(ul,ol,li,p,blockquote,h1,h2,h3,h4,h5,h6,td,th,summary,.callout-title)";function f(){var d=/\\.fa$/.test(document.body.dataset.slug||"")?"rtl":"auto";document.querySelectorAll("article "+B).forEach(function(e){e.setAttribute("dir",d)});var hd=document.querySelector(".page-header > .popover-hint");if(hd){if(d==="rtl")hd.setAttribute("dir","rtl");else hd.removeAttribute("dir")}}f();document.addEventListener("nav",f);var last="";document.addEventListener("mouseover",function(e){var a=e.target.closest&&e.target.closest("a.internal");if(a)last=(a.getAttribute("href")||"").split("#")[0]},true);function g(root){var d=/\\.fa$/.test(last)?"rtl":"auto";root.querySelectorAll(B).forEach(function(e){e.setAttribute("dir",d)});root.querySelectorAll("div.popover-hint").forEach(function(e){if(d==="rtl")e.setAttribute("dir","rtl");else e.removeAttribute("dir")})}new MutationObserver(function(ms){var seen=[];ms.forEach(function(m){m.addedNodes.forEach(function(n){var pi=n.nodeType===1&&(n.closest(".popover-inner")||n.querySelector(".popover-inner"));if(pi&&seen.indexOf(pi)<0)seen.push(pi)})});seen.forEach(g)}).observe(document.body,{childList:true,subtree:true})})()`
   const doc = (
     <html lang={lang} dir={direction}>
       <Head {...componentData} />
@@ -399,8 +409,12 @@ export function renderPage(
             ]}
           </Body>
         </div>
-        <script src="/static/search-lang.js" defer />
+        <script dangerouslySetInnerHTML={{ __html: autoDirScript }} />
+        <script dangerouslySetInnerHTML={{ __html: learningPathsScript }} />
         <script src="/static/offline.js" defer />
+        <script src="/static/lang.js" defer />
+        <script src="/static/reader.js" defer />
+        <script src="/static/search-lang.js" defer />
       </body>
       {pageResources.js
         .filter((resource) => resource.loadTime === "afterDOMReady")

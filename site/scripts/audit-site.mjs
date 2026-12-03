@@ -1,7 +1,7 @@
 // Browser audit of a running copy of the build (issue #2). Opens every built page and fails on a
 // request to another origin, a cookie, anything stored without being asked, a service worker, a
 // script error, sideways scrolling on a phone, a wrong lang/dir or a dead internal link. Then it
-// checks that the offline copy is stored only on request and is removed again.
+// uses the page as a reader would, and checks that the offline copy is stored only on request and is removed again.
 //   node scripts/audit-site.mjs http://127.0.0.1:8798
 // Exit 0 passed, 1 failed, 2 could not run.
 import { readdirSync, statSync } from "node:fs"
@@ -84,6 +84,56 @@ for (const l of links) {
   if (!r.ok) fails.push(`dead link ${l} (${r.status})`)
 }
 
+// A reader using the layout: moving around, folders, graph, search, theme, reader mode and the
+// language button. Only what the privacy page names may be stored.
+const ALLOWED = ["theme", "separ.lang", "separ.reader.v1", "explorerScrollTop", "search-term"]
+{
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } })
+  const page = await context.newPage()
+  watch(context, () => "journey")
+  page.on("pageerror", (e) => fails.push(`journey: script error ${e.message}`))
+  page.on("console", (m) => m.type() === "error" && fails.push(`journey: console ${m.text()}`))
+  const stored = async (step, expected) => {
+    await page.waitForTimeout(700)
+    const keys = await page.evaluate(() => [...Object.keys(localStorage), ...Object.keys(sessionStorage)])
+    const extra = keys.filter((k) => !ALLOWED.includes(k))
+    if (extra.length) fails.push(`journey ${step}: stored ${extra}`)
+    if (expected && !keys.includes(expected)) fails.push(`journey ${step}: ${expected} was not saved`)
+  }
+  try {
+    await page.goto(base + "/", { waitUntil: "load" })
+    await page.locator(".explorer .folder-icon").first().click()
+    await stored("folder opened")
+    await page.locator("article a.internal").first().click()
+    await page.waitForURL(base + "/privacy")
+    await stored("in-site link", "explorerScrollTop")
+    await page.locator(".global-graph-icon").click()
+    await page.locator(".global-graph-outer canvas").waitFor()
+    await stored("graph")
+    await page.keyboard.press("Escape")
+    await page.locator(".search-button").click()
+    await page.keyboard.type("privacy")
+    await page.locator(".result-card").first().waitFor()
+    await page.keyboard.press("Escape")
+    await stored("search")
+    await page.locator("button.darkmode").click()
+    await stored("theme button", "theme")
+    await page.locator(".ps-reader-btn").click()
+    await page.locator("html.ps-reader").waitFor()
+    await stored("reader mode")
+    await page.keyboard.press("Escape")
+    await page.locator(".ps-sitelang").click()
+    await page.waitForURL(base + "/privacy.fa")
+    await stored("language button", "separ.lang")
+    if ((await page.locator("html").getAttribute("dir")) !== "rtl") fails.push("journey: Persian page is not rtl")
+  } catch (e) {
+    fails.push(`journey: ${e.message.split("\n")[0]}`)
+  }
+  if ((await context.cookies()).length) fails.push("journey: cookies set")
+  checked++
+  await context.close()
+}
+
 // Offline copy: stored on request, readable offline, gone after removal.
 {
   const context = await browser.newContext()
@@ -116,7 +166,7 @@ for (const l of links) {
 await browser.close()
 
 console.log(`audit-site: ${pages.length} pages, ${checked} checks run, ${links.size} internal links`)
-if (checked !== pages.length * 2 + 1) fails.push("audit did not finish")
+if (checked !== pages.length * 2 + 2) fails.push("audit did not finish")
 if (fails.length) {
   console.error([...new Set(fails)].map((f) => "FAIL " + f).join("\n"))
   process.exit(1)

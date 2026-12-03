@@ -1,38 +1,66 @@
 import { PageFrame, PageFrameProps } from "./types"
-import { Checked, Draft, Nav, PathBox, SiteFooter, Toc, TopBar } from "../separ/parts"
-import { isFa, ui } from "../separ/lang"
+import HeaderConstructor from "../Header"
+import { Checked, Draft } from "../separ/parts"
 
-/** Separ's only frame: top bar, topic list, article, table of contents, footer. */
+const Header = HeaderConstructor()
+
+/**
+ * The default page frame — three-column layout with left sidebar, center
+ * content (header + body + afterBody), and right sidebar, followed by a footer.
+ *
+ * This is the original Quartz layout, extracted from renderPage.tsx.
+ */
 export const DefaultFrame: PageFrame = {
   name: "default",
-  render({ componentData, header, beforeBody, pageBody: Content, left }: PageFrameProps) {
+  render({
+    componentData,
+    header,
+    beforeBody,
+    pageBody: Content,
+    afterBody,
+    left,
+    right,
+    footer,
+    sidebars,
+  }: PageFrameProps) {
     return (
       <>
-        <a class="skip" href="#main">
-          {ui(isFa(componentData.fileData.slug)).skip}
-        </a>
-        <TopBar {...componentData} />
-        <Draft {...componentData} />
-        <div class="layout">
-          <div class="side">
-            {left.map((C) => (
-              <C {...componentData} />
-            ))}
-            <Nav {...componentData} />
-          </div>
-          <main id="main" class="center">
-            {[...header, ...beforeBody].map((C) => (
-              <C {...componentData} />
-            ))}
-            <Checked {...componentData} />
-            <Content {...componentData} />
-            <PathBox {...componentData} />
-          </main>
-          <aside class="toc-side">
-            <Toc {...componentData} />
-          </aside>
+        <div class="left sidebar" data-sidebar-mode={sidebars?.left ?? "fit"}>
+          {left.map((BodyComponent) => (
+            <BodyComponent {...componentData} />
+          ))}
         </div>
-        <SiteFooter {...componentData} />
+        <div class="center">
+          <div class="page-header">
+            <Header {...componentData}>
+              {header.map((HeaderComponent) => (
+                <HeaderComponent {...componentData} />
+              ))}
+            </Header>
+            <div class="popover-hint">
+              {beforeBody.map((BodyComponent) => (
+                <BodyComponent {...componentData} />
+              ))}
+            </div>
+          </div>
+          <Draft {...componentData} />
+          <Checked {...componentData} />
+          <Content {...componentData} />
+          <hr />
+          <div class="page-footer">
+            {afterBody.map((BodyComponent) => (
+              <BodyComponent {...componentData} />
+            ))}
+          </div>
+        </div>
+        <div class="right sidebar" data-sidebar-mode={sidebars?.right ?? "fit"}>
+          {right.map((BodyComponent) => (
+            <BodyComponent {...componentData} />
+          ))}
+        </div>
+        {footer.map((FooterComponent) => (
+          <FooterComponent {...componentData} />
+        ))}
       </>
     )
   },

@@ -20,6 +20,9 @@ Your internet provider, or whoever runs your network, can see that you connected
 
 - Your browser's history and cache record the pages you visit, as for any site.
 - If you press the light/dark button and choose differently from your system, the choice is saved in the browser's local storage.
+- If you press the language button, the chosen language is saved in local storage.
+- If you change a reader-mode setting (display, width, colours, text size), your choices are saved in local storage.
+- When you move between pages, the scroll position of the page list is kept in that tab's session storage. It does not say which pages you read, and it goes when the tab closes.
 - If you open a search result, the search term is put in that tab's session storage just long enough for the next page to highlight it, then removed.
 - Nothing else, unless you ask for an offline copy below.
 

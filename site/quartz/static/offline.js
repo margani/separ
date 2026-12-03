@@ -2,8 +2,9 @@
 // security guide is itself something a person searching the device can find. Removing it deletes
 // the caches and the service worker.
 ;(function () {
+ function init() {
   var box = document.querySelector("[data-offline]")
-  if (!box) return
+  if (!box || box.querySelector("[role=status]")) return
   var fa = document.documentElement.lang === "fa"
   var t = fa
     ? {
@@ -93,4 +94,7 @@
     )
   })
   show()
+ }
+ init()
+ document.addEventListener("nav", init)
 })()
