@@ -184,6 +184,59 @@ const ALLOWED = ["theme", "separ.lang", "separ.reader.v1", "explorerScrollTop", 
   await context.close()
 }
 
+// A link to a section must stop below the sticky title row, which painted over the heading.
+for (const viewport of [{ width: 900, height: 500 }, { width: 390, height: 844 }]) {
+  const context = await browser.newContext({ viewport })
+  const page = await context.newPage()
+  watch(context, () => "anchor")
+  try {
+    for (const from of ["/privacy", "/privacy.fa"]) {
+      await page.goto(base + from, { waitUntil: "load" })
+      const id = await page.locator("article h2[id]").nth(1).getAttribute("id")
+      // A new document each time, so this is a fresh load and not a jump within the page.
+      await page.goto("about:blank")
+      await page.goto(`${base}${from}#${encodeURIComponent(id)}`, { waitUntil: "load" })
+      await page.waitForTimeout(2000)
+      const { top, cover } = await page.evaluate((id) => ({
+        top: document.getElementById(id).getBoundingClientRect().top,
+        // The stuck row is the title on wide screens and the top toolbar on a phone.
+        cover: document.querySelector(innerWidth > 800 ? ".page-header" : ".sidebar.left").getBoundingClientRect().bottom,
+      }), id)
+      if (top > cover + 48) fails.push(`anchor on ${from}: heading at ${top}px leaves a gap under the stuck row (${cover}px)`)
+      if (top < cover - 1) fails.push(`anchor on ${from}: heading at ${top}px is under the stuck row (${cover}px, ${viewport.width}px wide)`)
+    }
+  } catch (e) {
+    fails.push(`anchor: ${e.message.split("\n")[0]}`)
+  }
+  checked++
+  await context.close()
+}
+
+// A restored list position must not leave the current page out of view.
+{
+  const context = await browser.newContext({ viewport: { width: 1280, height: 420 } })
+  const page = await context.newPage()
+  watch(context, () => "explorer")
+  try {
+    await page.goto(base + "/privacy", { waitUntil: "load" })
+    await page.waitForTimeout(700)
+    await page.evaluate(() => sessionStorage.setItem("explorerScrollTop", "0"))
+    await page.reload({ waitUntil: "load" })
+    await page.waitForTimeout(700)
+    const r = await page.evaluate(() => {
+      const list = document.querySelector(".explorer-ul")
+      const a = list.querySelector(".active").getBoundingClientRect()
+      const l = list.getBoundingClientRect()
+      return { seen: a.top >= l.top - 1 && a.bottom <= l.bottom + 1, y: scrollY }
+    })
+    if (!r.seen || r.y) fails.push(`explorer: current page not shown ${JSON.stringify(r)}`)
+  } catch (e) {
+    fails.push(`explorer: ${e.message.split("\n")[0]}`)
+  }
+  checked++
+  await context.close()
+}
+
 // Offline copy: stored on request, readable offline, gone after removal.
 {
   const context = await browser.newContext()
@@ -216,7 +269,7 @@ const ALLOWED = ["theme", "separ.lang", "separ.reader.v1", "explorerScrollTop", 
 await browser.close()
 
 console.log(`audit-site: ${pages.length} pages, ${checked} checks run, ${links.size} internal links`)
-if (checked !== pages.length * 2 + 4) fails.push("audit did not finish")
+if (checked !== pages.length * 2 + 7) fails.push("audit did not finish")
 if (fails.length) {
   console.error([...new Set(fails)].map((f) => "FAIL " + f).join("\n"))
   process.exit(1)

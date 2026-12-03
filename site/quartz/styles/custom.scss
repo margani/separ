@@ -295,6 +295,16 @@ article table {
   }
 }
 
+// An anchored heading stops below the stuck title row (on a phone, the toolbar), not under it
+// (--ps-cover: static/lang.js).
+// Quartz's own 4rem padding on phones would add to the margin and leave a gap above the heading.
+html {
+  scroll-padding-top: 0;
+}
+article [id] {
+  scroll-margin-top: calc(var(--ps-cover, 4rem) + 0.5rem);
+}
+
 // ---- Reader mode (static/reader.js) ----
 // Colours replace the site's variables only while the mode is on; "site" keeps the current light/dark.
 html.ps-reader[data-ps-theme="warm"] {

@@ -210,13 +210,47 @@
     if (!h || !t) return
     var off = t.getBoundingClientRect().top - h.getBoundingClientRect().top
     document.documentElement.style.setProperty("--ps-stick", -off + "px")
+    // How much of the window the stuck row covers, so anchored headings can stop below it.
+    var s = getComputedStyle(h)
+    // On a phone the title scrolls away and the top toolbar is what stays.
+    var bar = document.querySelector(".sidebar.left")
+    if (s.position !== "sticky" && bar) {
+      h = bar
+      s = getComputedStyle(bar)
+    }
+    var cover = s.position === "sticky" ? h.offsetHeight + parseFloat(s.top) : 0
+    document.documentElement.style.setProperty("--ps-cover", cover + "px")
+  }
+  // The browser jumps to an anchor before the row is measured; a two-line title then hides the
+  // heading, so jump again when it landed under the row.
+  function reanchor(again) {
+    var t = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)))
+    var cover = parseFloat(document.documentElement.style.getPropertyValue("--ps-cover")) || 0
+    if (!t) return
+    var top = t.getBoundingClientRect().top
+    if (top > -cover && top < cover) t.scrollIntoView()
+    // Still on its way: the jump is a smooth scroll aimed before the fonts set the row's height.
+    // Only until the reader touches the page: a heading near the end never arrives, and their own
+    // scroll must not be pulled back.
+    else if (!again && top >= cover + 16) {
+      var stop = new AbortController()
+      var opts = { once: true, signal: stop.signal }
+      window.addEventListener("scrollend", function () { stop.abort(); reanchor(true) }, opts)
+      ;["wheel", "touchstart", "keydown", "pointerdown"].forEach(function (type) {
+        window.addEventListener(type, function () { stop.abort() }, opts)
+      })
+    }
   }
   apply()
   stick()
   document.addEventListener("nav", function () {
     apply()
     stick()
+    reanchor()
   })
   window.addEventListener("resize", stick)
-  window.addEventListener("load", stick)
+  window.addEventListener("load", function () {
+    stick()
+    reanchor()
+  })
 })()

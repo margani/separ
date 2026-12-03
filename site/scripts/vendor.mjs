@@ -26,12 +26,17 @@ const CALLS = {
 
 // With no saved position the Explorer brings the current page into view with scrollIntoView, which
 // also scrolls the window: a page listed at the top level opened already scrolled past its title.
-const REVEAL = /(\w+)&&\1\.scrollIntoView\(\{behavior:"smooth"\}\)/
+// It also skips that when a saved position exists, even if it leaves the current page out of view.
+const REVEAL =
+  /if\(([\w$]+)\)([\w$]+)\.scrollTop=parseInt\(\1,10\);else\{let ([\w$]+)=\2\.querySelector\("\.active"\);\3&&\3\.scrollIntoView\(\{behavior:"smooth"\}\)\}/
 
 function revealInList(source) {
-  const list = /(\w+)\.scrollTop=parseInt\(\w+,10\)/.exec(source)?.[1]
-  if (!list || !REVEAL.test(source)) throw new Error("vendor: Explorer no longer reveals the current page the same way")
-  return source.replace(REVEAL, (_, item) => `${item}&&(${list}.scrollTop+=${item}.getBoundingClientRect().top-${list}.getBoundingClientRect().top)`)
+  if (!REVEAL.test(source)) throw new Error("vendor: Explorer no longer reveals the current page the same way")
+  return source.replace(
+    REVEAL,
+    (_, saved, list, item) =>
+      `if(${saved})${list}.scrollTop=parseInt(${saved},10);{let ${item}=${list}.querySelector(".active");if(${item}){let a=${item}.getBoundingClientRect(),b=${list}.getBoundingClientRect();(a.top<b.top||a.bottom>b.bottom)&&(${list}.scrollTop+=a.top-b.top)}}`,
+  )
 }
 
 export function explorerFns(html) {
