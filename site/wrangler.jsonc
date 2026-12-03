@@ -1,0 +1,18 @@
+{
+  // Static site on Workers static assets: the Quartz build of ../content (`npm run build:site`).
+  // No Worker code, no bindings and no logs: the site collects nothing. The owner named the Worker
+  // and the subdomain "shield".
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "shield",
+  "account_id": "cbaf7c8b254ee4af435b9d6e32d2c6f1",
+  "compatibility_date": "2026-09-30",
+  "workers_dev": false,
+  "routes": [{ "pattern": "shield.whosane.dev", "custom_domain": true }],
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "assets": {
+    "directory": "./public",
+    "not_found_handling": "404-page",
+    "html_handling": "drop-trailing-slash"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "sections": [
+    { "id": "start", "en": "Start here", "fa": "از اینجا شروع کنید", "topics": ["threat-modelling"] },
+    { "id": "accounts", "en": "Accounts", "fa": "حساب‌ها", "topics": ["passwords", "two-step-sign-in", "passkeys", "account-recovery"] },
+    { "id": "devices", "en": "Devices", "fa": "دستگاه‌ها", "topics": ["phone-basics", "computer-basics", "updates", "screen-lock-and-encryption", "lost-or-stolen-device", "backups"] },
+    { "id": "messaging", "en": "Messaging", "fa": "پیام‌رسانی", "topics": ["end-to-end-encryption", "choosing-a-messenger", "group-chats"] },
+    { "id": "scams", "en": "Scams", "fa": "کلاهبرداری", "topics": ["phishing", "sim-swap-and-phone-fraud", "impersonation-and-urgency", "malicious-apps-and-files"] },
+    { "id": "surveillance", "en": "Surveillance and censorship", "fa": "نظارت و سانسور", "topics": ["network-surveillance", "spyware", "trackers-and-location", "censorship-and-circumvention", "device-searches-and-borders"] },
+    { "id": "sharing", "en": "Safe sharing", "fa": "هم‌رسانی امن", "topics": ["photo-metadata", "sharing-safely", "doxxing"] }
+  ],
+  "paths": [
+    { "id": "first-steps", "en": "First steps", "fa": "گام‌های نخست" },
+    { "id": "spot-the-scam", "en": "Spot the scam", "fa": "کلاهبرداری را بشناسید" },
+    { "id": "higher-risk", "en": "Higher risk", "fa": "در معرض خطر بیشتر" }
+  ]
+}
