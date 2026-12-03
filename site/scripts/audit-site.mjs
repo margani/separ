@@ -1,0 +1,124 @@
+// Browser audit of a running copy of the build (issue #2). Opens every built page and fails on a
+// request to another origin, a cookie, anything stored without being asked, a service worker, a
+// script error, sideways scrolling on a phone, a wrong lang/dir or a dead internal link. Then it
+// checks that the offline copy is stored only on request and is removed again.
+//   node scripts/audit-site.mjs http://127.0.0.1:8798
+// Exit 0 passed, 1 failed, 2 could not run.
+import { readdirSync, statSync } from "node:fs"
+import { join, relative, dirname, sep } from "node:path"
+import { fileURLToPath } from "node:url"
+import { chromium } from "playwright"
+
+const base = process.argv[2]?.replace(/\/$/, "")
+if (!base) {
+  console.error("usage: audit-site.mjs <url>")
+  process.exit(2)
+}
+const publicDir = join(dirname(fileURLToPath(import.meta.url)), "..", "public")
+const walk = (dir) =>
+  readdirSync(dir).flatMap((n) => {
+    const p = join(dir, n)
+    return statSync(p).isDirectory() ? walk(p) : [p]
+  })
+const pages = walk(publicDir)
+  .filter((p) => p.endsWith(".html"))
+  .map((p) => "/" + relative(publicDir, p).split(sep).join("/").replace(/\.html$/, ""))
+  .map((u) => (u === "/index" ? "/" : u))
+  .filter((u) => u !== "/404")
+if (!pages.length) {
+  console.error("audit-site: no pages in public/")
+  process.exit(2)
+}
+
+const origin = new URL(base).origin
+const fails = []
+let checked = 0
+const links = new Set()
+const browser = await chromium.launch()
+
+function watch(context, where) {
+  context.on("request", (r) => {
+    const u = r.url()
+    if (!u.startsWith("data:") && new URL(u).origin !== origin) fails.push(`${where()}: off-origin request ${u}`)
+  })
+}
+for (const [name, viewport] of [
+  ["desktop", { width: 1280, height: 800 }],
+  ["phone", { width: 390, height: 844 }],
+]) {
+  const context = await browser.newContext({ viewport })
+  const page = await context.newPage()
+  let at = ""
+  watch(context, () => `${name} ${at}`)
+  page.on("pageerror", (e) => fails.push(`${name} ${at}: script error ${e.message}`))
+  page.on("console", (m) => m.type() === "error" && fails.push(`${name} ${at}: console ${m.text()}`))
+  for (at of pages) {
+    const res = await page.goto(base + at, { waitUntil: "load" })
+    await page.waitForTimeout(150)
+    if (!res || res.status() !== 200) fails.push(`${name} ${at}: status ${res?.status()}`)
+    const s = await page.evaluate(async () => ({
+      lang: document.documentElement.lang,
+      dir: document.documentElement.dir,
+      wide: document.documentElement.scrollWidth - innerWidth,
+      local: Object.keys(localStorage),
+      session: Object.keys(sessionStorage),
+      workers: (await navigator.serviceWorker.getRegistrations()).length,
+      links: [...document.querySelectorAll("a[href]")].map((a) => a.href),
+      title: document.querySelector("h1")?.textContent ?? "",
+    }))
+    const fa = at.endsWith(".fa")
+    if (s.lang !== (fa ? "fa" : "en") || s.dir !== (fa ? "rtl" : "ltr")) fails.push(`${name} ${at}: lang=${s.lang} dir=${s.dir}`)
+    if (!s.title) fails.push(`${name} ${at}: no h1`)
+    if (s.wide > 0) fails.push(`${name} ${at}: scrolls sideways by ${s.wide}px`)
+    if (s.local.length || s.session.length) fails.push(`${name} ${at}: stored ${[...s.local, ...s.session]}`)
+    if (s.workers) fails.push(`${name} ${at}: service worker without being asked`)
+    for (const l of s.links) if (new URL(l).origin === origin) links.add(l.split("#")[0])
+    checked++
+  }
+  if ((await context.cookies()).length) fails.push(`${name}: cookies set`)
+  await context.close()
+}
+
+for (const l of links) {
+  const r = await fetch(l)
+  if (!r.ok) fails.push(`dead link ${l} (${r.status})`)
+}
+
+// Offline copy: stored on request, readable offline, gone after removal.
+{
+  const context = await browser.newContext()
+  const page = await context.newPage()
+  watch(context, () => "offline")
+  await page.goto(base + "/privacy", { waitUntil: "load" })
+  // A step that times out must be reported with the rest, not hide it behind a stack trace.
+  try {
+    const button = page.locator("[data-offline] button")
+    await button.filter({ hasText: "Keep" }).click()
+    await button.filter({ hasText: "Remove" }).waitFor({ timeout: 30000 })
+    await context.setOffline(true)
+    await page.goto(base + "/privacy.fa", { waitUntil: "load" })
+    if ((await page.locator("html").getAttribute("lang")) !== "fa") fails.push("offline: stored page not served")
+    await context.setOffline(false)
+    await page.goto(base + "/privacy", { waitUntil: "load" })
+    await button.filter({ hasText: "Remove" }).click()
+    await button.filter({ hasText: "Keep" }).waitFor()
+    const left = await page.evaluate(async () => ({
+      caches: (await caches.keys()).length,
+      workers: (await navigator.serviceWorker.getRegistrations()).length,
+    }))
+    if (left.caches || left.workers) fails.push(`offline: left behind ${JSON.stringify(left)}`)
+  } catch (e) {
+    fails.push(`offline: ${e.message.split("\n")[0]}`)
+  }
+  checked++
+  await context.close()
+}
+await browser.close()
+
+console.log(`audit-site: ${pages.length} pages, ${checked} checks run, ${links.size} internal links`)
+if (checked !== pages.length * 2 + 1) fails.push("audit did not finish")
+if (fails.length) {
+  console.error([...new Set(fails)].map((f) => "FAIL " + f).join("\n"))
+  process.exit(1)
+}
+console.log("audit-site: all passed")

@@ -1,0 +1,233 @@
+@use "./variables.scss" as *;
+
+// Self-hosted: one variable font file for both scripts (SIL OFL, static/fonts/OFL.txt).
+@font-face {
+  font-family: "Vazirmatn";
+  src: url("static/fonts/vazirmatn.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  --headerFont: "Vazirmatn", system-ui, sans-serif;
+  --bodyFont: "Vazirmatn", system-ui, sans-serif;
+  --titleFont: "Vazirmatn", system-ui, sans-serif;
+}
+
+html,
+html[dir="rtl"] {
+  width: auto;
+  overflow-x: clip;
+}
+body {
+  line-height: 1.7;
+}
+#quartz-root.page {
+  max-width: none;
+}
+#quartz-root > #quartz-body {
+  display: block;
+  margin: 0 auto;
+  max-width: 76rem;
+  padding: 0 1rem;
+}
+
+.skip {
+  position: absolute;
+  inset-inline-start: -999rem;
+  &:focus {
+    inset-inline-start: 1rem;
+    background: var(--light);
+    z-index: 100;
+  }
+}
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--lightgray);
+  .brand {
+    font-weight: 800;
+    font-size: 1.4rem;
+    color: var(--dark);
+  }
+  .spacer {
+    flex: 1;
+  }
+}
+.lang-switch,
+.theme-switch,
+[data-offline] button {
+  font: inherit;
+  font-size: 0.9rem;
+  min-height: 2.2rem;
+  min-width: 2.4rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 0.75rem;
+  cursor: pointer;
+  border: 1px solid var(--lightgray);
+  border-radius: 6px;
+  background: var(--light);
+  color: var(--darkgray);
+}
+.draft {
+  margin: 0.75rem 0 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #b7791f;
+  border-radius: 6px;
+  font-size: 0.9rem;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr) 13rem;
+  gap: 2rem;
+  align-items: start;
+  padding-top: 1rem;
+}
+.layout .center {
+  min-width: 0;
+  max-width: none;
+  width: auto;
+}
+.site-nav,
+.page-toc {
+  font-size: 0.9rem;
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  li {
+    margin: 0.2rem 0;
+    line-height: 1.5;
+  }
+  .nav-title {
+    font-weight: 700;
+    color: var(--dark);
+    margin: 1rem 0 0.25rem;
+  }
+  a {
+    color: var(--darkgray);
+    font-weight: 400;
+  }
+  a[aria-current="page"] {
+    color: var(--secondary);
+    font-weight: 700;
+  }
+}
+.site-nav summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.page-toc li.depth-1 {
+  padding-inline-start: 0.75rem;
+}
+
+@media (min-width: 1000px) {
+  // Always open beside the article; the summary is only for narrow screens.
+  .site-nav::details-content {
+    content-visibility: visible;
+    height: auto;
+  }
+  .site-nav summary {
+    display: none;
+  }
+}
+@media (max-width: 999px) {
+  .layout {
+    display: block;
+  }
+  .site-nav {
+    border: 1px solid var(--lightgray);
+    border-radius: 6px;
+    padding: 0.5rem 0.75rem;
+  }
+  .toc-side {
+    display: none;
+  }
+}
+
+.layout .search {
+  max-width: 20rem;
+  margin-top: 0.5rem;
+}
+@media (max-width: 999px) {
+  .layout .search {
+    max-width: none;
+    margin-bottom: 0.5rem;
+  }
+}
+.not-found {
+  max-width: 30rem;
+  margin: 0 auto;
+}
+.checked {
+  font-size: 0.85rem;
+  opacity: 0.8;
+}
+article {
+  p,
+  li,
+  h1,
+  h2,
+  h3,
+  h4,
+  blockquote,
+  td,
+  th {
+    text-align: start;
+  }
+  li,
+  p {
+    overflow-wrap: anywhere;
+  }
+  table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+}
+// A source line is English even on a Persian page; keep its punctuation where it belongs.
+html[dir="rtl"] article a.external {
+  unicode-bidi: isolate;
+}
+.path-box {
+  margin-top: 2rem;
+}
+.path-card {
+  border: 1px solid var(--lightgray);
+  border-radius: 8px;
+  padding: 0 0.9rem 0.75rem;
+  margin-bottom: 0.75rem;
+}
+.path-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  a {
+    flex: 1 1 12rem;
+    background: var(--highlight);
+    border-radius: 6px;
+    padding: 0.35rem 0.6rem;
+  }
+  small {
+    display: block;
+    color: var(--darkgray);
+  }
+  .next {
+    text-align: end;
+  }
+}
+.site-footer {
+  border-top: 1px solid var(--lightgray);
+  margin: 3rem 0 1.5rem;
+  padding-top: 0.5rem;
+  font-size: 0.85rem;
+  p {
+    margin: 0.25rem 0;
+  }
+}
