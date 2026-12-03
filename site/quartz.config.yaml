@@ -47,7 +47,7 @@ configuration:
     markdownLinkResolution: shortest
   contentIndex:
     enableSiteMap: true
-    enableRSS: false
+    enableRSS: true
 plugins:
   - source: "@quartz-community/created-modified-date"
     enabled: true

@@ -157,6 +157,10 @@
       var dt = new Date(t.getAttribute("datetime"))
       if (!isNaN(dt)) setText(t, dt.toLocaleDateString("fa-IR-u-ca-gregory", { year: "numeric", month: "long", day: "numeric" }))
     })
+    var made = document.querySelector("footer p")
+    var first = made && made.firstChild
+    if (first && first.nodeType === 3 && first.nodeValue.trim() === "Created with")
+      first.nodeValue = first.nodeValue.replace("Created with", "ساخته‌شده با")
     document.querySelectorAll("footer p, footer span").forEach(function (p) {
       var m = /^(\d+) topics$/.exec(p.textContent.trim())
       if (m) setText(p, Number(m[1]).toLocaleString("fa-IR") + " مطلب")

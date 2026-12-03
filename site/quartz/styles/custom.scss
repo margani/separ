@@ -441,7 +441,7 @@ body[data-slug="index.fa"] .breadcrumb-container { display: none; }
 body[data-slug$="/index.fa"] .breadcrumb-element {
   &:last-child, &:nth-last-child(2) p { display: none; }
 }
-html[lang="fa"] .content-meta[show-comma="true"] > *:not(:last-child)::after { content: "،"; }
+html[lang="fa"] .content-meta[show-comma="true"] > *:not(:last-child)::after { content: "، "; }
 
 // The full-site graph lives inside the sticky right sidebar, which traps its z-index, so the sticky
 // title row painted over it.

@@ -36,7 +36,9 @@ const cacheKey = sha(files.map((r) => r + sha(readFileSync(join(publicDir, r))))
 
 let commit = null
 try {
-  commit = execFileSync("git", ["rev-parse", "--short", "HEAD"], { encoding: "utf8" }).trim()
+  const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim()
+  // A build of uncommitted work must not claim to be the last commit.
+  commit = git("rev-parse", "--short", "HEAD") + (git("status", "--porcelain") ? "-dirty" : "")
 } catch {
   console.warn("postbuild: no git commit to record")
 }

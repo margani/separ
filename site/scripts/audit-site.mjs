@@ -134,6 +134,53 @@ const ALLOWED = ["theme", "separ.lang", "separ.reader.v1", "explorerScrollTop", 
   await context.close()
 }
 
+// The device switching between light and dark is not the reader choosing, and choosing what the
+// device already shows is not a choice to remember (the privacy page says so).
+{
+  const context = await browser.newContext({ colorScheme: "light" })
+  const page = await context.newPage()
+  watch(context, () => "theme")
+  const theme = () => page.evaluate(() => localStorage.getItem("theme"))
+  try {
+    await page.goto(base + "/privacy", { waitUntil: "load" })
+    // Quartz attaches its listener on its own "nav" event, shortly after load.
+    await page.waitForTimeout(500)
+    await page.emulateMedia({ colorScheme: "dark" })
+    await page.locator('html[saved-theme="dark"]').waitFor()
+    if ((await theme()) !== null) fails.push("theme: stored when only the device changed")
+    await page.locator("button.darkmode").click()
+    if ((await theme()) !== "light") fails.push("theme: the reader's choice was not saved")
+    await page.locator("button.darkmode").click()
+    if ((await theme()) !== null) fails.push("theme: stored although it matches the device")
+  } catch (e) {
+    fails.push(`theme: ${e.message.split("\n")[0]}`)
+  }
+  checked++
+  await context.close()
+}
+
+// Search lists only the language being read; a result hidden by CSS alone could still be opened.
+{
+  const context = await browser.newContext()
+  const page = await context.newPage()
+  watch(context, () => "search")
+  try {
+    for (const [from, fa] of [["/", false], ["/index.fa", true]]) {
+      await page.goto(base + from, { waitUntil: "load" })
+      await page.locator(".search-button").click()
+      await page.keyboard.type("cloudflare")
+      await page.locator("a.result-card:not(.no-match)").first().waitFor()
+      const ids = await page.locator("a.result-card:not(.no-match)").evaluateAll((l) => l.map((a) => a.id))
+      const other = ids.filter((id) => id.endsWith(".fa") !== fa)
+      if (other.length) fails.push(`search on ${from}: lists the other language: ${other}`)
+    }
+  } catch (e) {
+    fails.push(`search: ${e.message.split("\n")[0]}`)
+  }
+  checked++
+  await context.close()
+}
+
 // Offline copy: stored on request, readable offline, gone after removal.
 {
   const context = await browser.newContext()
@@ -166,7 +213,7 @@ const ALLOWED = ["theme", "separ.lang", "separ.reader.v1", "explorerScrollTop", 
 await browser.close()
 
 console.log(`audit-site: ${pages.length} pages, ${checked} checks run, ${links.size} internal links`)
-if (checked !== pages.length * 2 + 2) fails.push("audit did not finish")
+if (checked !== pages.length * 2 + 4) fails.push("audit did not finish")
 if (fails.length) {
   console.error([...new Set(fails)].map((f) => "FAIL " + f).join("\n"))
   process.exit(1)

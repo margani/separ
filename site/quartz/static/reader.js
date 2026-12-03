@@ -27,7 +27,15 @@
     return out
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(cfg)) } catch (e) {} }
-  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e }
+  // Persian words for the panel; it is built after the page language is known.
+  var FA = {
+    Site: "سایت", Warm: "گرم", Cool: "سرد", Narrow: "باریک", Medium: "متوسط", Wide: "پهن", Full: "کامل",
+    Window: "پنجره", Screen: "تمام‌صفحه", Display: "نمایش", Width: "عرض", Theme: "رنگ", Text: "متن", Exit: "خروج",
+    "Smaller text": "متن کوچک‌تر", "Larger text": "متن بزرگ‌تر", "Normal size": "اندازه‌ی عادی",
+    "Reading settings": "تنظیمات خواندن", "Leave reader mode (Esc)": "خروج از حالت مطالعه (Esc)",
+  }
+  function t(s) { return root.lang === "fa" && FA[s] ? FA[s] : s }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = t(text); return e }
   function isOn() { return root.classList.contains("ps-reader") }
 
   function apply() {
@@ -60,21 +68,21 @@
   // Text size: three steps smaller and three larger; a click on the level goes back to normal.
   function stepper() {
     var row = el("div", "ps-rd-row"); row.appendChild(el("span", "ps-rd-label", "Text"))
-    var box = el("div", "ps-rd-group")
+    var box = el("div", "ps-rd-group"); box.dir = "ltr" // "A−" reads "−A" right to left
     function step(by) { var n = Math.max(-MAXSTEP, Math.min(MAXSTEP, parseInt(cfg.size, 10) + by)); cfg.size = String(n); save(); apply() }
-    var less = el("button", "ps-rd-opt", "A−"); less.type = "button"; less.setAttribute("data-step", "-1"); less.title = "Smaller text"
-    var more = el("button", "ps-rd-opt", "A+"); more.type = "button"; more.setAttribute("data-step", "1"); more.title = "Larger text"
-    var lvl = el("button", "ps-rd-opt ps-rd-level"); lvl.type = "button"; lvl.title = "Normal size"
+    var less = el("button", "ps-rd-opt", "A−"); less.type = "button"; less.setAttribute("data-step", "-1"); less.title = t("Smaller text")
+    var more = el("button", "ps-rd-opt", "A+"); more.type = "button"; more.setAttribute("data-step", "1"); more.title = t("Larger text")
+    var lvl = el("button", "ps-rd-opt ps-rd-level"); lvl.type = "button"; lvl.title = t("Normal size")
     less.addEventListener("click", function () { step(-1) }); more.addEventListener("click", function () { step(1) })
     lvl.addEventListener("click", function () { cfg.size = "0"; save(); apply() })
     box.appendChild(less); box.appendChild(lvl); box.appendChild(more); row.appendChild(box); return row
   }
   function panel() {
     var old = document.getElementById("ps-reader-panel"); if (old) return old
-    var p = el("div", "ps-ui"); p.id = "ps-reader-panel"
+    var p = el("div", "ps-ui"); p.id = "ps-reader-panel"; p.dir = root.lang === "fa" ? "rtl" : "ltr"
     var top = el("div", "ps-rd-top")
-    var gear = el("button", "ps-rd-btn", "Aa"); gear.type = "button"; gear.title = "Reading settings"; gear.setAttribute("aria-expanded", "false")
-    var exit = el("button", "ps-rd-btn", "Exit"); exit.type = "button"; exit.title = "Leave reader mode (Esc)"
+    var gear = el("button", "ps-rd-btn", "Aa"); gear.type = "button"; gear.title = t("Reading settings"); gear.setAttribute("aria-expanded", "false")
+    var exit = el("button", "ps-rd-btn", "Exit"); exit.type = "button"; exit.title = t("Leave reader mode (Esc)")
     var opts = el("div", "ps-rd-opts"); opts.hidden = true
     opts.appendChild(group("Display", "screen", SCREENS)); opts.appendChild(group("Width", "width", WIDTHS)); opts.appendChild(group("Theme", "theme", THEMES)); opts.appendChild(stepper())
     gear.addEventListener("click", function () { opts.hidden = !opts.hidden; gear.setAttribute("aria-expanded", String(!opts.hidden)) })
